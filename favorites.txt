@@ -1,0 +1,17 @@
+# Israeli Sports
+5Gold.il@SD
+5Live.il@SD
+5Max.il@SD
+5Plus.il@SD
+# Russian Sports
+AstrahanRuSport.ru@SD
+Belarus5.by@Internet
+Eurosport1.fr@Russia
+Eurosport2.fr@Russia
+# American Sports
+ACCDigitalNetwork.us@SD
+# European Sports
+Arena4.hu@SD
+# Russian TV
+1HDMusicTelevision.ru@HD
+Nauka.ru@SD
