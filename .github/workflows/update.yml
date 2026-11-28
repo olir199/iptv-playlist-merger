@@ -1,0 +1,36 @@
+name: Update IPTV Playlist
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-playlist:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download source playlists
+        shell: pwsh
+        run: ./scripts/download-playlists.ps1
+
+      - name: Generate personal playlist
+        shell: pwsh
+        run: ./scripts/update-playlist.ps1
+
+      - name: Commit and push changes
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add oleg.m3u
+          if ! git diff --cached --quiet; then
+            git commit -m "Automatic playlist update"
+            git push
+          fi
