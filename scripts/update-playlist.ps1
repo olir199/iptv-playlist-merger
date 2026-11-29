@@ -1,13 +1,14 @@
 $ErrorActionPreference = "Stop"
 
+Import-Module "$PSScriptRoot/PlaylistUtils.psm1" -Force
+
 $root = Split-Path $PSScriptRoot -Parent
 
 $outputFile = Join-Path $root "playlist.m3u"
 $tempFile = "$outputFile.tmp"
 
 $configPath = Join-Path $root "config/sources.json"
-$sources = Get-Content $configPath -Raw |
-    ConvertFrom-Json -AsHashtable
+$sources = Get-PlaylistSources -ConfigPath $configPath
 
 $result = [System.Collections.Generic.List[string]]::new()
 $result.Add('#EXTM3U')
@@ -28,43 +29,30 @@ foreach ($source in $sources.Keys) {
 
     Write-Host "Processing $source..."
 
-    $lines = Get-Content $file
+    foreach ($channel in (Get-PlaylistStreams -Path $file)) {
 
-    for ($i = 0; $i -lt $lines.Count - 1; $i++) {
-
-        $line = $lines[$i]
-
-        if ($line -notmatch '^#EXTINF:') {
-            continue
-        }
-
-        $url = $lines[$i + 1].Trim()
-
-        if ($url -notmatch '^https?://') {
-            continue
-        }
-
-        # Skip duplicate stream URLs
-        if (-not $seenUrls.Add($url)) {
+        if (-not $seenUrls.Add($channel.Url)) {
             $duplicates++
             continue
         }
 
-        $result.Add($line)
-        $result.Add($url)
+        $result.Add($channel.Metadata)
+        $result.Add($channel.Url)
 
         $streams++
     }
 }
 
-# Validate generated playlist
 if ($streams -eq 0) {
     throw "No streams found. Existing playlist preserved."
 }
 
-# Save generated playlist safely
 try {
     $result | Set-Content $tempFile -Encoding utf8
+
+    if (-not (Test-Playlist -Path $tempFile)) {
+        throw "Generated playlist is invalid."
+    }
 
     Move-Item $tempFile $outputFile -Force
 }

@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+Import-Module "$PSScriptRoot/PlaylistUtils.psm1" -Force
 
 $root = Split-Path $PSScriptRoot -Parent
 $dataDir = Join-Path $root "data"
@@ -6,29 +7,7 @@ $dataDir = Join-Path $root "data"
 New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
 $configPath = Join-Path $root "config/sources.json"
-
-$sources = Get-Content $configPath -Raw |
-    ConvertFrom-Json -AsHashtable
-
-if ($sources.Count -eq 0) {
-    throw "No playlist sources configured."
-}
-
-function Test-Playlist {
-    param([string]$Path)
-
-    if (-not (Test-Path $Path)) {
-        return $false
-    }
-
-    $lines = Get-Content $Path
-
-    return (
-        ($lines[0] -match '^#EXTM3U') -and
-        ($lines -match '^#EXTINF:').Count -gt 0 -and
-        ($lines -match '^https?://').Count -gt 0
-    )
-}
+$sources = Get-PlaylistSources -ConfigPath $configPath
 
 foreach ($source in $sources.GetEnumerator()) {
 
