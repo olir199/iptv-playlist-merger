@@ -5,26 +5,69 @@ $dataDir = Join-Path $root "data"
 
 New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
-$sources = @{
-    "sports.m3u" = "https://iptv-org.github.io/iptv/categories/sports.m3u"
-    "russian.m3u" = "https://iptv-org.github.io/iptv/languages/rus.m3u"
+$configPath = Join-Path $root "config/sources.json"
+
+$sources = Get-Content $configPath -Raw |
+    ConvertFrom-Json -AsHashtable
+
+if ($sources.Count -eq 0) {
+    throw "No playlist sources configured."
+}
+
+function Test-Playlist {
+    param([string]$Path)
+
+    if (-not (Test-Path $Path)) {
+        return $false
+    }
+
+    $lines = Get-Content $Path
+
+    return (
+        ($lines[0] -match '^#EXTM3U') -and
+        ($lines -match '^#EXTINF:').Count -gt 0 -and
+        ($lines -match '^https?://').Count -gt 0
+    )
 }
 
 foreach ($source in $sources.GetEnumerator()) {
-    Write-Host "Downloading $($source.Key)..."
 
     $target = Join-Path $dataDir $source.Key
     $temp = "$target.tmp"
 
-    Invoke-WebRequest -Uri $source.Value -OutFile $temp
+    try {
+        Write-Host "Downloading $($source.Key)..."
 
-    if ((Get-Content $temp -TotalCount 1) -notmatch '^#EXTM3U') {
-        throw "Invalid M3U file: $($source.Key)"
+        Invoke-WebRequest `
+            -Uri $source.Value `
+            -OutFile $temp `
+            -TimeoutSec 60
+
+        if (-not (Test-Playlist $temp)) {
+            throw "Invalid M3U playlist"
+        }
+
+        Move-Item $temp $target -Force
+
+        Write-Host "Updated $($source.Key)"
     }
+    catch {
+        Write-Warning "Failed to update $($source.Key): $($_.Exception.Message)"
 
-    Move-Item $temp $target -Force
+        if (Test-Playlist $target) {
+            Write-Host "Using cached $($source.Key)"
+        }
+        else {
+            Write-Warning "No valid cached source available"
 
-    Write-Host "Downloaded $($source.Key)"
+            if (Test-Path $target) {
+                Remove-Item $target -Force
+            }
+        }
+    }
+    finally {
+        if (Test-Path $temp) {
+            Remove-Item $temp -Force
+        }
+    }
 }
-
-Write-Host "All source playlists updated successfully."
