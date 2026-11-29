@@ -20,7 +20,7 @@ jobs:
         shell: pwsh
         run: ./scripts/download-playlists.ps1
 
-      - name: Generate personal playlist
+      - name: Merge personal playlist
         shell: pwsh
         run: ./scripts/update-playlist.ps1
 
